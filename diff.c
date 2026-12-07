@@ -3606,10 +3606,15 @@ static unsigned char *deflate_it(char *data,
 	return deflated;
 }
 
+static void emit_binary_diff_line(char *line, int len, void *output_data)
+{
+	struct diff_options *o = output_data;
+	emit_diff_symbol(o, DIFF_SYMBOL_BINARY_DIFF_BODY, line, len, 0);
+}
+
 static void emit_binary_diff_body(struct diff_options *o,
 				  mmfile_t *one, mmfile_t *two)
 {
-	void *cp;
 	void *delta;
 	void *deflated;
 	void *data;
@@ -3646,7 +3651,7 @@ static void emit_binary_diff_body(struct diff_options *o,
 		data = delta;
 		data_size = delta_size;
 	} else {
-		char *s = xstrfmt("%lu", two->size);
+		char *s = xstrfmt("%"PRIuMAX, (uintmax_t)two->size);
 		emit_diff_symbol(o, DIFF_SYMBOL_BINARY_DIFF_HEADER_LITERAL,
 				 s, strlen(s), 0);
 		free(s);
@@ -3656,26 +3661,7 @@ static void emit_binary_diff_body(struct diff_options *o,
 	}
 
 	/* emit data encoded in base85 */
-	cp = data;
-	while (data_size) {
-		int len;
-		int bytes = (52 < data_size) ? 52 : data_size;
-		char line[71];
-		data_size -= bytes;
-		if (bytes <= 26)
-			line[0] = bytes + 'A' - 1;
-		else
-			line[0] = bytes - 26 + 'a' - 1;
-		encode_85(line + 1, cp, bytes);
-		cp = (char *) cp + bytes;
-
-		len = strlen(line);
-		line[len++] = '\n';
-		line[len] = '\0';
-
-		emit_diff_symbol(o, DIFF_SYMBOL_BINARY_DIFF_BODY,
-				 line, len, 0);
-	}
+	chunk_and_encode85(data, data_size, emit_binary_diff_line, o);
 	emit_diff_symbol(o, DIFF_SYMBOL_BINARY_DIFF_FOOTER, NULL, 0, 0);
 	free(data);
 }
@@ -5739,12 +5725,19 @@ static int diff_opt_follow(const struct option *opt,
 {
 	struct diff_options *options = opt->value;
 
-	BUG_ON_OPT_ARG(arg);
 	if (unset) {
 		options->flags.follow_renames = 0;
+		options->flags.follow_merges = 0;
 		options->flags.default_follow_renames = 0;
-	} else {
+		options->flags.default_follow_merges = 0;
+	} else if (!arg) {
 		options->flags.follow_renames = 1;
+		options->flags.follow_merges = 0;
+	} else if (!strcmp(arg, "merges")) {
+		options->flags.follow_renames = 1;
+		options->flags.follow_merges = 1;
+	} else {
+		return error(_("invalid argument to --follow: '%s'"), arg);
 	}
 	return 0;
 }
@@ -6161,9 +6154,9 @@ struct option *add_diff_options(const struct option *opts,
 			      0, PARSE_OPT_NONEG),
 		OPT_BOOL(0, "rename-empty", &options->flags.rename_empty,
 			 N_("use empty blobs as rename source")),
-		OPT_CALLBACK_F(0, "follow", options, NULL,
+		OPT_CALLBACK_F(0, "follow", options, N_("merges"),
 			       N_("continue listing the history of a file beyond renames"),
-			       PARSE_OPT_NOARG, diff_opt_follow),
+			       PARSE_OPT_OPTARG, diff_opt_follow),
 		OPT_INTEGER('l', NULL, &options->rename_limit,
 			    N_("limit to cheap rename/copy detection if the number of rename/copy targets exceeds this value")),
 

@@ -528,7 +528,7 @@ set by Git if the remote helper has the 'option' capability.
 'option update-shallow' {'true'|'false'}::
 	Allow to extend .git/shallow if the new refs require it.
 
-'option pushcert' {'true'|'false'}::
+'option pushcert' {'true'|'false'|'if-asked'}::
 	GPG sign pushes.
 
 'option push-option' <string>::
@@ -546,6 +546,10 @@ set by Git if the remote helper has the 'option' capability.
 	When pushing, request the remote server to update refs in a single atomic
 	transaction.  If successful, all refs will be updated, or none will.  If the
 	remote side does not support this capability, the push will fail.
+
+'option thin' {'true'|'false'}::
+	When pushing, request the helper to send a thin pack (see
+	`--thin` in linkgit:git-pack-objects[1]).
 
 'option object-format true'::
 	Indicate that the caller wants hash algorithm information
